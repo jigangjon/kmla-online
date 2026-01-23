@@ -17,10 +17,10 @@ const containerClass = "mx-auto w-full max-w-[430px] px-4";
 export async function loader({ request, params }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
@@ -38,7 +38,7 @@ export async function loader({ request, params }) {
   const { data: membership } = await getMembershipForBoard(
     supabase,
     board.id,
-    session.user.id,
+    user.id,
   );
 
   if (!membership) {
@@ -104,10 +104,10 @@ export async function loader({ request, params }) {
 export async function action({ request, params }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
@@ -125,7 +125,7 @@ export async function action({ request, params }) {
   const { data: membership } = await getMembershipForBoard(
     supabase,
     board.id,
-    session.user.id,
+    user.id,
   );
 
   if (!membership || !["admin", "owner"].includes(membership.role)) {
@@ -137,11 +137,7 @@ export async function action({ request, params }) {
   const requestId = Number(form.get("requestId") || 0);
 
   if (intent === "approve" && requestId) {
-    const { error } = await approveJoinRequest(
-      supabase,
-      requestId,
-      session.user.id,
-    );
+    const { error } = await approveJoinRequest(supabase, requestId, user.id);
     if (error) {
       console.error("Failed to approve join request", error);
     }
@@ -152,7 +148,7 @@ export async function action({ request, params }) {
       supabase,
       requestId,
       "rejected",
-      session.user.id,
+      user.id,
     );
     if (error) {
       console.error("Failed to reject join request", error);
@@ -199,7 +195,9 @@ export default function BoardMembersPage() {
                   className="rounded-xl border border-gray-200 bg-white p-3"
                 >
                   <div className="text-sm font-semibold">
-                    {request.profile?.display_name || "Unknown"}
+                    {request.profile
+                      ? `${request.profile.wave}기 ${request.profile.name}`
+                      : "Unknown"}
                   </div>
                   {request.message && (
                     <p className="mt-1 text-sm text-gray-500">
@@ -242,7 +240,9 @@ export default function BoardMembersPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-sm font-semibold">
-                      {member.profile?.display_name || "Unknown"}
+                      {member.profile
+                        ? `${member.profile.wave}기 ${member.profile.name}`
+                        : "Unknown"}
                     </div>
                     <div className="text-xs text-gray-500">{member.role}</div>
                   </div>

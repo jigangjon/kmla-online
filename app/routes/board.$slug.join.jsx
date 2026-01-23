@@ -10,10 +10,10 @@ import { createJoinRequest } from "../models/joinRequests.server";
 export async function action({ request, params }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
@@ -31,7 +31,7 @@ export async function action({ request, params }) {
   const { data: existingMembership } = await getMembershipForBoard(
     supabase,
     board.id,
-    session.user.id,
+    user.id,
   );
 
   if (existingMembership) {
@@ -47,7 +47,7 @@ export async function action({ request, params }) {
     const message = String(form.get("message") || "").trim();
     const { error } = await createJoinRequest(supabase, {
       board_id: board.id,
-      user_id: session.user.id,
+      user_id: user.id,
       message: message || null,
     });
 
@@ -61,7 +61,7 @@ export async function action({ request, params }) {
 
   const { error } = await createMembership(supabase, {
     board_id: board.id,
-    user_id: session.user.id,
+    user_id: user.id,
     role: "member",
   });
 

@@ -10,12 +10,20 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+import {
   type ActionFunctionArgs,
   Link,
   redirect,
   useFetcher,
   useSearchParams,
 } from "react-router";
+import { useState } from "react";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { supabase } = createClient(request);
@@ -28,6 +36,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
   const repeatPassword = formData.get("repeat-password") as string;
+  const name = formData.get("name") as string;
+  const studentNumber = formData.get("student-number") as string;
+  const gender = formData.get("gender") as string;
+  const wave = formData.get("wave") as string;
+  const phone = formData.get("phone") as string;
 
   if (!password) {
     return {
@@ -44,10 +57,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     password,
     options: {
       emailRedirectTo: `${origin}/auth/confirm?next=/boards`,
+      data: {
+        name,
+        student_number: studentNumber,
+        gender,
+        wave: Number(wave),
+        phone_number: phone,
+      },
     },
   });
 
   if (error) {
+    console.error("Error signing up:", error);
     return { error: error.message };
   }
 
@@ -61,6 +82,8 @@ export default function SignUp() {
   const success = !!searchParams.has("success");
   const error = fetcher.data?.error;
   const loading = fetcher.state === "submitting";
+
+  const [gender, setGender] = useState("");
 
   return (
     <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
@@ -119,6 +142,64 @@ export default function SignUp() {
                         id="repeat-password"
                         name="repeat-password"
                         type="password"
+                        required
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="name">Name</Label>
+                      <Input
+                        id="name"
+                        name="name"
+                        type="text"
+                        placeholder="Your name"
+                        required
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="student-number">Student Number</Label>
+                      <Input
+                        id="student-number"
+                        name="student-number"
+                        type="text"
+                        placeholder="Your student number"
+                        required
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="gender">Gender</Label>
+                      <Select value={gender} onValueChange={setGender}>
+                        <SelectTrigger aria-invalid id="gender">
+                          <SelectValue placeholder="Select a gender" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="male">Male</SelectItem>
+                          <SelectItem value="female">Female</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        name="gender"
+                        type="hidden"
+                        value={gender}
+                        required
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="wave">Wave Number</Label>
+                      <Input
+                        id="wave"
+                        name="wave"
+                        type="number"
+                        placeholder="31"
+                        required
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="phone">Phone Number</Label>
+                      <Input
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        placeholder="010-1234-5678"
                         required
                       />
                     </div>

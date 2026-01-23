@@ -10,8 +10,8 @@ const containerClass = "mx-auto w-full max-w-[430px] px-4";
 export async function loader({ request, params }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
   const { data: board, error: boardError } = await getBoardBySlug(
     supabase,
@@ -23,11 +23,11 @@ export async function loader({ request, params }) {
   }
 
   let membership = null;
-  if (session?.user) {
+  if (user) {
     const { data: membershipData } = await getMembershipForBoard(
       supabase,
       board.id,
-      session.user.id,
+      user.id,
     );
     membership = membershipData ?? null;
   }
@@ -153,8 +153,9 @@ export default function BoardDetailPage() {
                       <span>{post.view_count} views</span>
                       <span className="ml-auto text-[#111827]">
                         {post.writer_override ||
-                          post.author?.display_name ||
-                          "Unknown"}
+                          (post.author
+                            ? `${post.author.wave}기 ${post.author.name}`
+                            : "Unknown")}
                       </span>
                     </div>
                   </div>

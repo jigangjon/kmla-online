@@ -69,6 +69,218 @@ export async function loader({ request }) {
   return { q, sort, rows };
 }
 
+/* ============== 컨테이너(상태/라우팅) ============== */
+export default function Search() {
+  const { q: initialQ, sort: initialSort, rows } = useLoaderData();
+
+  // 화면 상태
+  const [query, setQuery] = useState(initialQ || "");
+  const [sortMode, setSortMode] = useState(initialSort || "latest");
+  const [recent, setRecent] = useState([]);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [expandedSet, setExpandedSet] = useState(() => new Set());
+
+  // 라우팅/로딩
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const navigation = useNavigation();
+  const isLoading = navigation.state === "loading";
+
+  // 디바운스 ref
+  const debounceRef = useRef(null);
+
+  // 스크롤 위치 감지
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop;
+      setShowScrollTop(y > 400);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // 맨 위로 스크롤
+  const scrollToTop = () => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
+  };
+
+  // 최근 검색어 로드/저장(안정)
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("recentSearches")) || [];
+      setRecent(Array.isArray(saved) ? saved : []);
+    } catch {
+      setRecent([]);
+    }
+  }, []);
+
+  // 검색어 바뀌면 카드 접기 초기화
+  useEffect(() => {
+    setExpandedSet(new Set());
+  }, [initialQ]);
+
+  // 결과 정렬: 최신/관련도
+  const results = useMemo(() => {
+    if (!rows?.length) return [];
+    if (sortMode === "latest") return [...rows].sort((a, b) => b._ts - a._ts);
+    return [...rows].sort(
+      (a, b) => relevanceScore(b, query) - relevanceScore(a, query),
+    );
+  }, [rows, sortMode, query]);
+
+  // 입력 변화 → 300ms 디바운스하여 URL 갱신(GET)
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      const trimmed = (query || "").trim();
+      const nextQ = trimmed.length >= 2 ? trimmed : "";
+      const params = new URLSearchParams();
+      if (nextQ) params.set("q", nextQ);
+      if (sortMode) params.set("sort", sortMode);
+      if (params.toString() !== searchParams.toString()) {
+        navigate(`?${params.toString()}`, { replace: true });
+      }
+    }, 300);
+    return () => clearTimeout(debounceRef.current);
+  }, [query, sortMode]);
+
+  // 폼 제출(엔터/버튼) — 최근검색 저장
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = (query || "").trim();
+
+    const params = new URLSearchParams();
+    if (trimmed.length >= 2) params.set("q", trimmed);
+    if (sortMode) params.set("sort", sortMode);
+
+    if (params.toString() !== searchParams.toString()) {
+      navigate(`?${params.toString()}`);
+    }
+
+    if (trimmed) {
+      const next = [trimmed, ...recent.filter((x) => x !== trimmed)].slice(
+        0,
+        7,
+      );
+      setRecent(next);
+      try {
+        localStorage.setItem("recentSearches", JSON.stringify(next));
+      } catch (error) {
+        // localStorage 저장 실패 시 무시 (검색 기능은 정상 작동)
+        console.error("최근 검색어 저장 실패:", error);
+      }
+    }
+  };
+
+  // 최근검색 선택
+  const handleSelectRecent = (word) => {
+    const trimmed = (word || "").trim();
+    if (!trimmed) return;
+
+    setQuery(trimmed);
+    setExpandedSet(new Set());
+
+    const params = new URLSearchParams();
+    params.set("q", trimmed);
+    params.set("sort", sortMode);
+    navigate(`?${params.toString()}`);
+
+    const next = [trimmed, ...recent.filter((x) => x !== trimmed)].slice(0, 7);
+    setRecent(next);
+    try {
+      localStorage.setItem("recentSearches", JSON.stringify(next));
+    } catch (error) {
+      console.error("최근 검색어 저장 실패:", error);
+    }
+  };
+
+  // 정렬 변경
+  const onChangeSort = (value) => {
+    setSortMode(value);
+    const trimmed = (query || "").trim();
+    const params = new URLSearchParams();
+    if (trimmed.length >= 2) params.set("q", trimmed);
+    params.set("sort", value);
+    if (params.toString() !== searchParams.toString()) {
+      navigate(`?${params.toString()}`, { replace: true });
+    }
+  };
+
+  // 카드 펼침 토글 (id 없을 때도 안정적으로 동작)
+  const toggleExpand = (key) => {
+    setExpandedSet((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  return (
+    <div
+      className="max-w-sm mx-auto min-h-screen select-none"
+      style={{ backgroundColor: "#F8F8FA" }}
+    >
+      {/* Search Header */}
+      <SearchBar
+        query={query}
+        setQuery={setQuery}
+        sortMode={sortMode}
+        onSubmit={handleSubmit}
+      />
+
+      {/* 최근 검색어 */}
+      <RecentMessage items={recent} onSelect={handleSelectRecent} />
+
+      {/* 검색 결과 */}
+      <div className="px-6 pb-16">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-semibold text-black text-[16px]">검색 결과</h2>
+          <select
+            value={sortMode}
+            onChange={(e) => onChangeSort(e.target.value)}
+            className="text-xs bg-white border border-gray-300 rounded px-2 py-1 text-black"
+            title="정렬 기준"
+          >
+            <option value="latest">최신순</option>
+            <option value="relevance">관련도순</option>
+          </select>
+        </div>
+
+        {isLoading ? (
+          <div className="text-sm text-gray-500">불러오는 중…</div>
+        ) : !results.length ? (
+          <div className="text-sm text-gray-500">검색 결과가 없습니다.</div>
+        ) : (
+          <ul className="space-y-2">
+            {results.map((item, idx) => {
+              // key/토글 키를 동일 기준으로 사용 (id 없을 때도 안정)
+              const rowKey = item.id ?? item._ts ?? idx;
+              return (
+                <ResultCard
+                  key={rowKey}
+                  item={item}
+                  displayTime={formatRelativeOrDateFromTs(item._ts)}
+                  isExpanded={expandedSet.has(rowKey)}
+                  onToggle={() => toggleExpand(rowKey)}
+                />
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {/* 하단 중앙 스크롤업 버튼 */}
+      <ScrollTopButton visible={showScrollTop} onClick={scrollToTop} />
+    </div>
+  );
+}
+
 /* (선택) 쿼리 바뀔 때만 재검증 */
 export function shouldRevalidate({ currentUrl, nextUrl }) {
   return (
@@ -305,217 +517,5 @@ function ScrollTopButton({ visible, onClick }) {
         />
       </svg>
     </button>
-  );
-}
-
-/* ============== 컨테이너(상태/라우팅) ============== */
-export default function Search() {
-  const { q: initialQ, sort: initialSort, rows } = useLoaderData();
-
-  // 화면 상태
-  const [query, setQuery] = useState(initialQ || "");
-  const [sortMode, setSortMode] = useState(initialSort || "latest");
-  const [recent, setRecent] = useState([]);
-  const [showScrollTop, setShowScrollTop] = useState(false);
-  const [expandedSet, setExpandedSet] = useState(() => new Set());
-
-  // 라우팅/로딩
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const navigation = useNavigation();
-  const isLoading = navigation.state === "loading";
-
-  // 디바운스 ref
-  const debounceRef = useRef(null);
-
-  // 스크롤 위치 감지
-  useEffect(() => {
-    const onScroll = () => {
-      const y = window.scrollY || document.documentElement.scrollTop;
-      setShowScrollTop(y > 400);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  // 맨 위로 스크롤
-  const scrollToTop = () => {
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
-  };
-
-  // 최근 검색어 로드/저장(안정)
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("recentSearches")) || [];
-      setRecent(Array.isArray(saved) ? saved : []);
-    } catch {
-      setRecent([]);
-    }
-  }, []);
-
-  // 검색어 바뀌면 카드 접기 초기화
-  useEffect(() => {
-    setExpandedSet(new Set());
-  }, [initialQ]);
-
-  // 결과 정렬: 최신/관련도
-  const results = useMemo(() => {
-    if (!rows?.length) return [];
-    if (sortMode === "latest") return [...rows].sort((a, b) => b._ts - a._ts);
-    return [...rows].sort(
-      (a, b) => relevanceScore(b, query) - relevanceScore(a, query),
-    );
-  }, [rows, sortMode, query]);
-
-  // 입력 변화 → 300ms 디바운스하여 URL 갱신(GET)
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      const trimmed = (query || "").trim();
-      const nextQ = trimmed.length >= 2 ? trimmed : "";
-      const params = new URLSearchParams();
-      if (nextQ) params.set("q", nextQ);
-      if (sortMode) params.set("sort", sortMode);
-      if (params.toString() !== searchParams.toString()) {
-        navigate(`?${params.toString()}`, { replace: true });
-      }
-    }, 300);
-    return () => clearTimeout(debounceRef.current);
-  }, [query, sortMode]);
-
-  // 폼 제출(엔터/버튼) — 최근검색 저장
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const trimmed = (query || "").trim();
-
-    const params = new URLSearchParams();
-    if (trimmed.length >= 2) params.set("q", trimmed);
-    if (sortMode) params.set("sort", sortMode);
-
-    if (params.toString() !== searchParams.toString()) {
-      navigate(`?${params.toString()}`);
-    }
-
-    if (trimmed) {
-      const next = [trimmed, ...recent.filter((x) => x !== trimmed)].slice(
-        0,
-        7,
-      );
-      setRecent(next);
-      try {
-        localStorage.setItem("recentSearches", JSON.stringify(next));
-      } catch (error) {
-        // localStorage 저장 실패 시 무시 (검색 기능은 정상 작동)
-        console.error("최근 검색어 저장 실패:", error);
-      }
-    }
-  };
-
-  // 최근검색 선택
-  const handleSelectRecent = (word) => {
-    const trimmed = (word || "").trim();
-    if (!trimmed) return;
-
-    setQuery(trimmed);
-    setExpandedSet(new Set());
-
-    const params = new URLSearchParams();
-    params.set("q", trimmed);
-    params.set("sort", sortMode);
-    navigate(`?${params.toString()}`);
-
-    const next = [trimmed, ...recent.filter((x) => x !== trimmed)].slice(0, 7);
-    setRecent(next);
-    try {
-      localStorage.setItem("recentSearches", JSON.stringify(next));
-    } catch (error) {
-      console.error("최근 검색어 저장 실패:", error);
-    }
-  };
-
-  // 정렬 변경
-  const onChangeSort = (value) => {
-    setSortMode(value);
-    const trimmed = (query || "").trim();
-    const params = new URLSearchParams();
-    if (trimmed.length >= 2) params.set("q", trimmed);
-    params.set("sort", value);
-    if (params.toString() !== searchParams.toString()) {
-      navigate(`?${params.toString()}`, { replace: true });
-    }
-  };
-
-  // 카드 펼침 토글 (id 없을 때도 안정적으로 동작)
-  const toggleExpand = (key) => {
-    setExpandedSet((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
-
-  return (
-    <div
-      className="max-w-sm mx-auto min-h-screen select-none"
-      style={{ backgroundColor: "#F8F8FA" }}
-    >
-      {/* Search Header */}
-      <SearchBar
-        query={query}
-        setQuery={setQuery}
-        sortMode={sortMode}
-        onSubmit={handleSubmit}
-      />
-
-      {/* 최근 검색어 */}
-      <RecentMessage items={recent} onSelect={handleSelectRecent} />
-
-      {/* 검색 결과 */}
-      <div className="px-6 pb-16">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold text-black text-[16px]">검색 결과</h2>
-          <select
-            value={sortMode}
-            onChange={(e) => onChangeSort(e.target.value)}
-            className="text-xs bg-white border border-gray-300 rounded px-2 py-1 text-black"
-            title="정렬 기준"
-          >
-            <option value="latest">최신순</option>
-            <option value="relevance">관련도순</option>
-          </select>
-        </div>
-
-        {isLoading ? (
-          <div className="text-sm text-gray-500">불러오는 중…</div>
-        ) : !results.length ? (
-          <div className="text-sm text-gray-500">검색 결과가 없습니다.</div>
-        ) : (
-          <ul className="space-y-2">
-            {results.map((item, idx) => {
-              // key/토글 키를 동일 기준으로 사용 (id 없을 때도 안정)
-              const rowKey = item.id ?? item._ts ?? idx;
-              return (
-                <ResultCard
-                  key={rowKey}
-                  item={item}
-                  displayTime={formatRelativeOrDateFromTs(item._ts)}
-                  isExpanded={expandedSet.has(rowKey)}
-                  onToggle={() => toggleExpand(rowKey)}
-                />
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      {/* 하단 중앙 스크롤업 버튼 */}
-      <ScrollTopButton visible={showScrollTop} onClick={scrollToTop} />
-    </div>
   );
 }

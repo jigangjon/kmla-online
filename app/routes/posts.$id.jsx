@@ -73,7 +73,8 @@ export default function PostDetailPage() {
           </h2>
           <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
             <span>
-              {post.writer_override || author?.display_name || "Unknown"}
+              {post.writer_override ||
+                (author ? `${author.wave}기 ${author.name}` : "Unknown")}
             </span>
             <span>�</span>
             <span>{new Date(post.created_at).toLocaleString()}</span>

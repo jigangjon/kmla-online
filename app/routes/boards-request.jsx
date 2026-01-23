@@ -144,15 +144,15 @@ export default function BoardRequestPage() {
 export async function action({ request }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession();
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
-  if (sessionError) {
-    console.error("Session error:", sessionError);
+  if (userError) {
+    console.error("User error:", userError);
   }
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
@@ -175,7 +175,7 @@ export async function action({ request }) {
   }
 
   const { data, error } = await createBoardRequest(supabase, {
-    user_id: session.user.id,
+    user_id: user.id,
     name,
     description: description || null,
     reason: reason || null,

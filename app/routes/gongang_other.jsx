@@ -12,34 +12,29 @@ import {
   listGongangBookings,
   listKaraokeBookings,
 } from "../models/bookings.server";
-import {
-  listClassPeriods,
-  listDayOfWeek,
-  listPlaces,
-  listTimeSlots,
-} from "../models/reference.server";
+import { CLASS_PERIODS, PLACES, TIME_SLOTS } from "../models/reference";
+import { getDayNameFromIndex, getDaysOfWeek } from "../utils/dates";
 
 export async function loader({ request }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
   }
 
-  const [gongang, free, karaoke, dayRows, classRows, placeRows, timeRows] =
+  const [gongang, free, karaoke, classRows, placeRows, timeRows] =
     await Promise.all([
       listGongangBookings(supabase),
       listFreeBookings(supabase),
       listKaraokeBookings(supabase),
-      listDayOfWeek(supabase),
-      listClassPeriods(supabase),
-      listPlaces(supabase),
-      listTimeSlots(supabase),
+      CLASS_PERIODS,
+      PLACES,
+      TIME_SLOTS,
     ]);
 
   if (gongang.error)
@@ -47,28 +42,27 @@ export async function loader({ request }) {
   if (free.error) console.error("Failed to load free bookings", free.error);
   if (karaoke.error)
     console.error("Failed to load karaoke bookings", karaoke.error);
-  if (dayRows.error) console.error("Failed to load days", dayRows.error);
   if (classRows.error)
     console.error("Failed to load class periods", classRows.error);
   if (placeRows.error) console.error("Failed to load places", placeRows.error);
   if (timeRows.error)
     console.error("Failed to load time slots", timeRows.error);
 
+  const days = getDaysOfWeek().map(
+    (dayIndex) => getDayNameFromIndex(dayIndex, "Korean")[0],
+  ); // ["월", "화", "수", "목", "금", "토", "일"]
+
   return Response.json(
     {
       gongangBookings: gongang.data ?? [],
       freeBookings: free.data ?? [],
       karaokeBookings: karaoke.data ?? [],
-      days: (dayRows.data ?? []).map((row) => row.name_kr),
-      weekdayDays: (dayRows.data ?? [])
-        .filter((row) => row.is_weekday)
-        .map((row) => row.name_kr),
-      weekendDays: (dayRows.data ?? [])
-        .filter((row) => !row.is_weekday)
-        .map((row) => row.name_kr),
-      classPeriods: (classRows.data ?? []).map((row) => row.name),
-      places: (placeRows.data ?? []).map((row) => row.name),
-      timeSlots: (timeRows.data ?? []).map((row) => row.name),
+      days,
+      weekdayDays: days.slice(0, 5),
+      weekendDays: days.slice(5),
+      classPeriods: classRows.map((row) => row.name),
+      places: placeRows.map((row) => row.name),
+      timeSlots: timeRows.map((row) => row.name),
     },
     { headers },
   );
@@ -77,10 +71,10 @@ export async function loader({ request }) {
 export async function action({ request }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
@@ -100,7 +94,7 @@ export async function action({ request }) {
     }
 
     const { error } = await createGongangBooking(supabase, {
-      user_id: session.user.id,
+      user_id: user.id,
       class_period: classPeriod,
       day_of_week: dayOfWeek,
       place,
@@ -126,7 +120,7 @@ export async function action({ request }) {
     }
 
     const { error } = await createFreeBooking(supabase, {
-      user_id: session.user.id,
+      user_id: user.id,
       day_of_week: dayOfWeek,
       time_slot: timeSlot,
       place,
@@ -150,7 +144,7 @@ export async function action({ request }) {
     }
 
     const { error } = await createKaraokeBooking(supabase, {
-      user_id: session.user.id,
+      user_id: user.id,
       day_of_week: dayOfWeek,
       time_slot: timeSlot,
     });

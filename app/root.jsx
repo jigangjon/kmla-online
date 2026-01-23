@@ -22,44 +22,58 @@ export const links = () => [
     rel: "stylesheet",
     href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
   },
+  {
+    rel: "stylesheet",
+    as: "style",
+    crossOrigin: "anonymous",
+    href: "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css",
+  },
 ];
 
 export async function loader({ request }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession();
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
-  if (sessionError) {
-    console.error("Session error:", sessionError);
+  if (userError) {
+    console.error("User error:", userError);
   }
 
-  let user = null;
   let profile = null;
 
-  if (session?.user) {
-    await ensureDefaultBoardMemberships(request, session.user.id);
+  if (user) {
+    await ensureDefaultBoardMemberships(request, user.id);
 
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
-      .select("id, display_name, avatar_url")
-      .eq("id", session.user.id)
+      .select("id, email, name, wave, avatar_url")
+      .eq("id", user.id)
       .single();
 
     if (profileError) {
       console.error("Profile load error:", profileError);
     } else {
+      if (profileData.email !== user.email) {
+        const { error: updateEmailError } = await supabase
+          .from("profiles")
+          .update({ email: user.email })
+          .eq("id", user.id);
+
+        if (updateEmailError) {
+          console.error("Failed to update profile email:", updateEmailError);
+        }
+        profileData.email = user.email;
+      }
       profile = profileData;
     }
-
-    user = {
-      id: session.user.id,
-      email: session.user.email,
-    };
   }
 
-  return Response.json({ user, profile }, { headers });
+  return Response.json(
+    { user: { id: user.id, email: user.email }, profile },
+    { headers },
+  );
 }
 
 export function Layout({ children }) {

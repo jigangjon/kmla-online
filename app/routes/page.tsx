@@ -40,10 +40,10 @@ function getVideoId(url: string) {
 export async function loader({ request }) {
   const { supabase } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
@@ -55,10 +55,10 @@ export async function loader({ request }) {
 export async function action({ request }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
@@ -79,7 +79,7 @@ export async function action({ request }) {
   const videoId = getVideoId(url);
 
   const { error } = await createSongSubmission(supabase, {
-    user_id: session.user.id,
+    user_id: user.id,
     youtube_url: url,
     youtube_video_id: videoId,
     youtube_title: title || null,

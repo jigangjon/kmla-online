@@ -25,8 +25,8 @@ function getThumbnail(song) {
 export async function loader({ request }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
   const todayKey = getLocalDateKey();
   const { data: todaySongs, error: todayError } =
@@ -37,12 +37,8 @@ export async function loader({ request }) {
   }
 
   let pastSongs = [];
-  if (session?.user) {
-    const { data, error } = await listSongsForUser(
-      supabase,
-      session.user.id,
-      20,
-    );
+  if (user) {
+    const { data, error } = await listSongsForUser(supabase, user.id, 20);
     if (error) {
       console.error("Failed to load user songs", error);
     } else {
@@ -71,7 +67,7 @@ export async function loader({ request }) {
     {
       todaySongs: (todaySongs ?? []).map(hydrate),
       pastSongs: (pastSongs ?? []).map(hydrate),
-      isAuthed: Boolean(session?.user),
+      isAuthed: Boolean(user),
     },
     { headers },
   );
@@ -80,10 +76,10 @@ export async function loader({ request }) {
 export async function action({ request }) {
   const { supabase, headers } = createClient(request);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     const url = new URL(request.url);
     const redirectTo = encodeURIComponent(url.pathname + url.search);
     throw redirect(`/login?redirectTo=${redirectTo}`);
@@ -150,7 +146,9 @@ export default function MorningMusic() {
                   {song?.youtube_title || "Unknown"}
                 </b>
                 <p className="m-0 p-0 text-[12px] font-normal text-[#545454] lg:text-[16px]">
-                  {song?.author?.display_name || "Anonymous"}
+                  {song?.author
+                    ? `${song.author.wave}기 ${song.author.name}`
+                    : "Anonymous"}
                 </p>
               </div>
             </div>
