@@ -26,7 +26,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const { supabase, headers } = createClient(request);
   const memberId = params.id;
 
-  console.log("Loading profile for user ID:", memberId);
   const { data: profileData, error } = await getProfileById(supabase, memberId);
 
   if (error) {
@@ -129,7 +128,6 @@ export async function action({ params, request }: Route.ActionArgs) {
 
   const uploadHandler = async (fileUpload: FileUpload) => {
     if (fileUpload.fieldName === "profile_background") {
-      console.log("Uploading profile background image:", fileUpload);
       const { error } = await supabase.storage
         .from("profile_background_images")
         .upload(`${user.id}/background.webp`, fileUpload, {
@@ -140,7 +138,6 @@ export async function action({ params, request }: Route.ActionArgs) {
       return null;
     }
     if (fileUpload.fieldName === "avatar") {
-      console.log("Uploading profile avatar image:", fileUpload);
       const { error } = await supabase.storage
         .from("avatar_images")
         .upload(`${user.id}/avatar.webp`, fileUpload, {
@@ -177,7 +174,6 @@ export async function action({ params, request }: Route.ActionArgs) {
         ? { has_avatar: false }
         : {};
 
-  console.log(wave, name, introduce, phone_number);
   console.log("Profile background upload error:", profileBackgroundError);
   console.log("Avatar upload error:", avatarError);
 
@@ -211,7 +207,6 @@ export async function action({ params, request }: Route.ActionArgs) {
     .eq("id", user.id);
 
   if (updateError) {
-    console.error("Update error:", updateError);
     return data(
       { success: false, error: "Failed to update profile", profile: null },
       { status: 500 },
