@@ -48,7 +48,7 @@ export async function loader({ request }) {
 
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
-      .select("id, email, name, wave, avatar_url")
+      .select("id, email, name, wave, has_avatar")
       .eq("id", user.id)
       .single();
 
@@ -71,7 +71,7 @@ export async function loader({ request }) {
   }
 
   return Response.json(
-    { user: { id: user.id, email: user.email }, profile },
+    { user: { id: user?.id, email: user?.email }, profile },
     { headers },
   );
 }
