@@ -1,10 +1,10 @@
 import React, { useState, useRef, useEffect } from "react";
 import { redirect, useFetcher, useLoaderData, data, Link } from "react-router";
 import { type FileUpload, parseFormData } from "@remix-run/form-data-parser";
-import { createClient } from "../lib/server";
-import { getProfileById } from "../models/profiles.server";
-import { cn } from "../lib/utils";
 import type { Route } from "./+types/profile.$id";
+import { createClient } from "../lib/server";
+import { cn } from "../lib/utils";
+import { getProfileById } from "../models/profiles.server";
 import { convertImageToWebP } from "~/utils/images";
 
 type DisplayProfile = {
@@ -654,12 +654,26 @@ export default function ProfileWithHeart() {
                   <h3 className="flex items-center text-lg leading-7 font-semibold text-gray-800">
                     이메일
                     {isEditing && (
-                      <Link
-                        to="/change-email"
-                        className="border border-black px-1 text-sm ml-1 rounded-md"
-                      >
-                        변경
-                      </Link>
+                      <>
+                        <Link
+                          to="/change-email"
+                          className="border border-black px-1 text-sm ml-2 rounded-md"
+                        >
+                          이메일 변경
+                        </Link>
+                        <Link
+                          to="/change-password"
+                          className="border border-black px-1 text-sm ml-1 rounded-md"
+                        >
+                          비밀번호 변경
+                        </Link>
+                        <Link
+                          to="/logout"
+                          className="border border-black px-1 text-sm ml-1 rounded-md"
+                        >
+                          로그아웃
+                        </Link>
+                      </>
                     )}
                   </h3>
                   <p

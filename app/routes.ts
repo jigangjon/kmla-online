@@ -29,6 +29,7 @@ export default [
   route("/auth/confirm", "routes/auth.confirm.tsx"),
   route("/auth/error", "routes/auth.error.tsx"),
   route("/change-email", "routes/change-email.tsx"),
+  route("/change-password", "routes/change-password.tsx"),
   route("/search", "routes/searchEasy.jsx"),
   route("/boards/:slug/join", "routes/board.$slug.join.jsx"),
   // Dynamic board pages (must come after static /boards routes)
