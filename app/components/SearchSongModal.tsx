@@ -1,8 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
-import { redirect, useFetcher } from "react-router";
-import { createClient } from "~/lib/server";
-import { createSongSubmission } from "~/models/songs.server";
 
 const YOUTUBE_API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY;
 
@@ -21,85 +18,7 @@ function useDebounced(value: string, delay = 400) {
   return debounced;
 }
 
-function getLocalDateKey() {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-}
-
-function getVideoId(url: string) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname.includes("youtu.be")) return parsed.pathname.slice(1);
-    return parsed.searchParams.get("v");
-  } catch {
-    return null;
-  }
-}
-
-export async function loader({ request }) {
-  const { supabase } = createClient(request);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    const url = new URL(request.url);
-    const redirectTo = encodeURIComponent(url.pathname + url.search);
-    throw redirect(`/login?redirectTo=${redirectTo}`);
-  }
-
-  return null;
-}
-
-export async function action({ request }) {
-  const { supabase, headers } = createClient(request);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    const url = new URL(request.url);
-    const redirectTo = encodeURIComponent(url.pathname + url.search);
-    throw redirect(`/login?redirectTo=${redirectTo}`);
-  }
-
-  const form = await request.formData();
-  const url = String(form.get("url") || "");
-  const title = String(form.get("title") || "");
-  const thumbnail = String(form.get("thumbnail") || "");
-
-  if (!url) {
-    return Response.json(
-      { ok: false, message: "URL is required." },
-      { status: 400, headers },
-    );
-  }
-
-  const videoId = getVideoId(url);
-
-  const { error } = await createSongSubmission(supabase, {
-    user_id: user.id,
-    youtube_url: url,
-    youtube_video_id: videoId,
-    youtube_title: title || null,
-    youtube_thumbnail_url: thumbnail || null,
-    scheduled_date: getLocalDateKey(),
-    status: "pending",
-  });
-
-  if (error) {
-    console.error("Insert failed:", error);
-    return Response.json(
-      { ok: false, message: error.message },
-      { status: 400, headers },
-    );
-  }
-
-  return Response.json({ ok: true }, { headers });
-}
-
-function SearchSong({
+export function SearchSongModal({
   open,
   onClose,
   onPick,
@@ -154,11 +73,11 @@ function SearchSong({
   if (!open) return null;
 
   return (
-    <div
+    <button
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
       onClick={onClose}
     >
-      <div
+      <button
         className="w-full max-w-[400px] rounded-t-[28px] bg-white p-5 shadow-[0_-10px_30px_rgba(0,0,0,0.2)]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -229,55 +148,7 @@ function SearchSong({
             </button>
           ))}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function RequestButton() {
-  const [open, setOpen] = useState(false);
-  const fetcher = useFetcher();
-
-  async function handlePick(video: VideoItem) {
-    const payload = new FormData();
-    payload.set("url", video.url);
-    payload.set("title", video.title);
-    payload.set("thumbnail", video.thumbnail);
-
-    fetcher.submit(payload, { method: "post" });
-  }
-
-  useEffect(() => {
-    if (fetcher.data?.ok) {
-      alert("Song submitted.");
-    }
-  }, [fetcher.data]);
-
-  return (
-    <main className="p-4 text-center">
-      <button
-        className="cursor-pointer border-0 bg-transparent inline-block"
-        onClick={() => setOpen(true)}
-      >
-        <img src="/button.png" alt="Submit" className="h-auto w-40" />
       </button>
-
-      <SearchSong
-        open={open}
-        onClose={() => setOpen(false)}
-        onPick={async (video) => {
-          await handlePick(video);
-          setOpen(false);
-        }}
-      />
-    </main>
-  );
-}
-
-export default function SubmitSong() {
-  return (
-    <main className="flex justify-center pt-[100px]">
-      <RequestButton />
-    </main>
+    </button>
   );
 }

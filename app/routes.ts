@@ -12,7 +12,7 @@ export default [
     route("gongang_other", "routes/gongang_other.jsx"),
     route("profile", "routes/profile.jsx"),
     route("profile/:id", "routes/profile.$id.tsx"),
-    route("submitsong", "routes/page.tsx"),
+    route("submitsong", "routes/submit-song.tsx"),
     route("boards/request", "routes/boards-request.jsx"),
     route("boards/:slug/members", "routes/board.$slug.members.jsx"),
     route("posts/new", "routes/posts.new.jsx"),

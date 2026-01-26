@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { redirect, useLoaderData, useRevalidator } from "react-router";
-import BookingModal from "../BookingModal";
-import FreeBookingModal from "../FreeBookingModal";
-import KaraokeBookingModal from "../KaraokeBookingModal";
+import BookingModal from "../components/BookingModal";
+import FreeBookingModal from "../components/FreeBookingModal";
+import KaraokeBookingModal from "../components/KaraokeBookingModal";
 import { createClient } from "../lib/server";
 import {
   createFreeBooking,
